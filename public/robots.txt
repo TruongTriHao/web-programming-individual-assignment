@@ -1,0 +1,10 @@
+User-agent: *
+Disallow: /admin/
+Disallow: /auth/
+Disallow: /user/
+Disallow: /trainer/
+Disallow: /api/
+Disallow: /pages/book_class.php
+Disallow: /preferences.php
+
+Sitemap: http://fitnesscenter.test/sitemap.xml

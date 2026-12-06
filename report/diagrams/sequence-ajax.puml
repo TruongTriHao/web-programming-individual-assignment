@@ -1,0 +1,45 @@
+@startuml
+autonumber
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 16
+
+actor Visitor
+participant "Browser / script.js" as JS
+participant "api/classes.php" as ClassesApi
+participant "components/item_card.php" as Card
+participant "api/capacity.php" as CapacityApi
+database "fitnesscenter database" as DB
+
+group Class-name suggestions after typing
+  Visitor -> JS : Type at least two characters
+  JS -> JS : Debounce suggestion request
+  JS -> ClassesApi : GET mode=suggestions, q, filters
+  ClassesApi -> DB : Prepared active-class LIKE query, LIMIT 8
+  DB --> ClassesApi : Matching class names/categories
+  ClassesApi --> JS : JSON suggestions
+  JS --> Visitor : Render accessible listbox options
+end
+
+group Live class results
+  JS -> JS : Debounce filter request
+  JS -> ClassesApi : GET q, category_id, trainer
+  ClassesApi -> DB : Prepared class/category/trainer query
+  DB --> ClassesApi : Matching active classes
+  loop Each class result
+    ClassesApi -> Card : Render escaped result card
+    Card --> ClassesApi : HTML card
+  end
+  ClassesApi --> JS : JSON success, count, HTML
+  JS --> Visitor : Replace results and announce count
+end
+
+group Capacity feedback when a member selects a schedule
+  Visitor -> JS : Select schedule
+  JS -> CapacityApi : GET schedule_id
+  CapacityApi -> DB : Query schedule and count booked rows
+  DB --> CapacityApi : Capacity and current bookings
+  CapacityApi --> JS : JSON remaining / is_full
+  JS --> Visitor : Show places remaining; disable if full
+end
+@enduml

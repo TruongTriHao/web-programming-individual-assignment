@@ -1,0 +1,35 @@
+@startuml
+left to right direction
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam defaultFontName Arial
+skinparam defaultFontSize 18
+
+class User <<conceptual entity>> {
+  id
+  full_name
+  role
+}
+
+class UserMembership <<conceptual entity>> {
+  id
+  start_date
+  end_date
+  status
+}
+
+class MembershipPlan <<conceptual entity>> {
+  id
+  name
+  duration_days
+  price
+  status
+}
+
+User "1" -- "0..*" UserMembership : owns
+MembershipPlan "1" -- "0..*" UserMembership : selected plan
+
+note bottom
+Membership view of the same conceptual domain.
+end note
+@enduml

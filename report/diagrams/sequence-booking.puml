@@ -1,0 +1,59 @@
+@startuml
+autonumber
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 16
+
+actor Member
+participant "Browser" as Browser
+participant "pages/book_class.php" as Booking
+participant "config/auth.php" as Auth
+database "MySQL-compatible DB" as DB
+
+Member -> Browser : Open class booking page
+Browser -> Booking : GET class_id
+Booking -> Auth : require_member()
+Auth -> DB : Check account is active
+Booking -> Auth : has_active_membership(user_id, today)
+Auth -> DB : Query active membership date range
+DB --> Auth : Membership exists / absent
+Booking --> Browser : Render schedules and membership state
+
+Member -> Browser : Submit schedule_id and CSRF token
+Browser -> Booking : POST booking form
+Booking -> Auth : Verify CSRF and membership eligibility
+alt CSRF invalid, invalid schedule ID, or no active membership
+  Booking --> Browser : Reject with validation message
+else Eligible member
+  Booking -> DB : BEGIN
+  Booking -> DB : SELECT active schedule/class FOR UPDATE
+  DB --> Booking : Schedule and class capacity
+  alt Schedule missing, inactive, or in the past
+    Booking -> DB : ROLLBACK
+    Booking --> Browser : Reject unavailable schedule
+  else Valid schedule
+    Booking -> DB : Check existing booked row for member
+    DB --> Booking : Duplicate / none
+    alt Duplicate booking exists
+      Booking -> DB : ROLLBACK
+      Booking --> Browser : Reject duplicate
+    else No duplicate
+      Booking -> DB : Count booked rows for schedule
+      DB --> Booking : Current booked count
+      alt Capacity reached
+        Booking -> DB : ROLLBACK
+        Booking --> Browser : Reject full class
+      else Place available
+        Booking -> DB : INSERT class_bookings
+        Booking -> DB : COMMIT
+        Booking --> Browser : Success flash and redirect to bookings
+      end
+    end
+  end
+end
+
+note over DB
+The unique uq_active_booking key adds a database-level
+guard against duplicate current bookings.
+end note
+@enduml

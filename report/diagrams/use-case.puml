@@ -1,0 +1,30 @@
+@startuml
+left to right direction
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 18
+skinparam packageStyle rectangle
+
+actor Visitor
+actor Member
+actor Trainer
+actor Administrator as Admin
+
+rectangle "Fitness Center Website" {
+ usecase "Browse and search classes;\nview class and trainer details" as UC1
+ usecase "Register or log in" as UC2
+ usecase "Manage own profile,\nmembership, and bookings" as UC3
+ usecase "Book an eligible class schedule" as UC4
+ usecase "Edit own profile and\nassigned class content" as UC5
+ usecase "Manage classes, schedules,\ntrainers, plans, members, and bookings" as UC6
+}
+
+Visitor --> UC1
+Visitor --> UC2
+Member --> UC1
+Member --> UC3
+Member --> UC4
+Trainer --> UC5
+Admin --> UC6
+
+@enduml

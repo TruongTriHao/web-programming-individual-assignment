@@ -1,0 +1,64 @@
+@startuml
+top to bottom direction
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam defaultFontName Arial
+skinparam defaultFontSize 18
+
+class User <<conceptual entity>> {
+  id
+  full_name
+  email
+  role
+  account_status
+}
+
+class Trainer <<conceptual entity>> {
+  id
+  user_id
+  specialization
+  status
+}
+
+class ClassCategory <<conceptual entity>> {
+  id
+  name
+}
+
+class FitnessClass <<conceptual entity>> {
+  id
+  name
+  duration_minutes
+  capacity
+  price
+  status
+}
+
+class ClassSchedule <<conceptual entity>> {
+  id
+  schedule_date
+  start_time
+  end_time
+  room
+  status
+}
+
+class ClassBooking <<conceptual entity>> {
+  id
+  status
+  booked_at
+  cancelled_at
+}
+
+User "1" -- "0..1" Trainer : profile
+ClassCategory "1" -- "0..*" FitnessClass : categorizes
+Trainer "0..1" -- "0..*" FitnessClass : teaches
+FitnessClass "1" -- "0..*" ClassSchedule : scheduled as
+User "1" -- "0..*" ClassBooking : makes
+ClassSchedule "1" -- "0..*" ClassBooking : reserves
+
+note bottom
+Conceptual classes, not PHP class declarations.
+Relationships match the SQL foreign keys.
+end note
+@enduml

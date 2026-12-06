@@ -1,0 +1,98 @@
+@startuml
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 16
+skinparam classAttributeIconSize 0
+
+entity "users" as users {
+  * id : INT UNSIGNED <<PK>>
+  --
+  full_name : VARCHAR(100)
+  email : VARCHAR(255) <<UQ>>
+  password_hash : VARCHAR(255)
+  role : ENUM
+  account_status : ENUM
+}
+
+entity "trainers" as trainers {
+  * id : INT UNSIGNED <<PK>>
+  --
+  user_id : INT UNSIGNED <<FK, UQ>>
+  specialization : VARCHAR(150)
+  biography : TEXT
+  profile_photo_path : VARCHAR(255)
+  status : ENUM
+}
+
+entity "class_categories" as categories {
+  * id : INT UNSIGNED <<PK>>
+  --
+  name : VARCHAR(100) <<UQ>>
+  description : TEXT
+}
+
+entity "fitness_classes" as classes {
+  * id : INT UNSIGNED <<PK>>
+  --
+  category_id : INT UNSIGNED <<FK>>
+  trainer_id : INT UNSIGNED <<FK, nullable>>
+  name : VARCHAR(150)
+  duration_minutes : SMALLINT UNSIGNED
+  capacity : SMALLINT UNSIGNED
+  price : DECIMAL(10,2)
+  image_path : VARCHAR(255)
+  status : ENUM
+}
+
+entity "membership_plans" as plans {
+  * id : INT UNSIGNED <<PK>>
+  --
+  name : VARCHAR(100) <<UQ>>
+  duration_days : SMALLINT UNSIGNED
+  price : DECIMAL(10,2)
+  status : ENUM
+}
+
+entity "user_memberships" as memberships {
+  * id : INT UNSIGNED <<PK>>
+  --
+  user_id : INT UNSIGNED <<FK>>
+  membership_plan_id : INT UNSIGNED <<FK>>
+  start_date : DATE
+  end_date : DATE
+  status : ENUM
+}
+
+entity "class_schedules" as schedules {
+  * id : INT UNSIGNED <<PK>>
+  --
+  fitness_class_id : INT UNSIGNED <<FK>>
+  schedule_date : DATE
+  start_time : TIME
+  end_time : TIME
+  room : VARCHAR(100)
+  status : ENUM
+}
+
+entity "class_bookings" as bookings {
+  * id : INT UNSIGNED <<PK>>
+  --
+  user_id : INT UNSIGNED <<FK>>
+  schedule_id : INT UNSIGNED <<FK>>
+  status : ENUM
+  active_booking : TINYINT <<generated virtual>>
+  booked_at : TIMESTAMP
+  cancelled_at : TIMESTAMP nullable
+}
+
+users ||--o| trainers : user_id
+categories ||--o{ classes : category_id
+trainers |o--o{ classes : trainer_id
+users ||--o{ memberships : user_id
+plans ||--o{ memberships : membership_plan_id
+classes ||--o{ schedules : fitness_class_id
+users ||--o{ bookings : user_id
+schedules ||--o{ bookings : schedule_id
+@enduml

@@ -1,0 +1,10 @@
+Options -Indexes
+RewriteEngine On
+
+RewriteRule ^sitemap\.xml$ sitemap.php [END]
+
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [END]
+
+RewriteRule ^ index.php [END,QSA]

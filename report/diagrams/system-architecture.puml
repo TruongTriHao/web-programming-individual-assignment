@@ -1,0 +1,44 @@
+@startuml
+top to bottom direction
+skinparam componentStyle rectangle
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam defaultFontName Arial
+skinparam defaultFontSize 16
+
+actor "Visitor / member /\ntrainer / administrator" as User
+component "Web browser\nHTML + JavaScript" as Browser
+
+package "Apache document root: public/" {
+  component "index.php\nallowlisted page router" as Router
+  component "api/classes.php\napi/capacity.php" as Api
+  component "CSS, JavaScript,\nimages, uploads" as Assets
+  component ".htaccess\nfront-controller rewrite" as Rewrite
+}
+
+package "PHP page scripts and shared files" {
+  component "auth/, user/,\ntrainer/, admin/, pages/" as Pages
+  component "config/auth.php\nconfig/app.php" as Helpers
+  component "components/\nshared HTML fragments" as Components
+  component "config/db.php\nmysqli connection" as DbConfig
+}
+
+database "fitnesscenter\nMySQL-compatible database" as Database
+
+User --> Browser
+Browser --> Rewrite : HTTP request
+Rewrite --> Router : route request
+Browser --> Api : asynchronous GET
+Browser --> Assets : styles / scripts / media
+Router --> Pages : allowlisted include
+Api --> Helpers
+Pages --> Helpers
+Pages --> Components
+Pages --> DbConfig
+Api --> DbConfig
+DbConfig --> Database : prepared queries
+
+note bottom of Pages
+Procedural PHP pages; no PHP model/controller class layer.
+end note
+@enduml

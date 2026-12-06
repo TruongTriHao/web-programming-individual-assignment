@@ -1,0 +1,365 @@
+\documentclass[twoside,final]{hcmut-report}
+\PassOptionsToPackage{draft}{minted}
+\usepackage{codespace}
+
+% Encodings
+\usepackage{gensymb,textcomp}
+
+% Tables
+\usepackage{array,longtable,multicol,multirow,siunitx,tabularx}
+\usepackage{enumitem}
+
+% Graphics
+\usepackage{caption,float}
+\usepackage[export]{adjustbox}
+
+% References
+\usepackage[nameinlink]{cleveref}
+
+% Retained from the supplied template
+\usepackage{mwe}
+
+\newcommand{\inlinecode}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\inlinepath}[1]{\path{#1}}
+
+\AtBeginDocument{\counterwithin{lstlisting}{section}}
+
+\coursename{Web Programming}
+\reporttype{Individual Project Report}
+\title{Gym and Fitness Center Website}
+\advisor{& Dr. Nguyen Duc Thai &}
+\stuname{& Truong Tri Hao & 2352300 \\}
+\reporttime{December 2026}
+
+\begin{document}
+\coverpage%
+
+% Keep the contents concise; figure/table lists are optional and consume front-matter pages.
+\setcounter{tocdepth}{1}
+\tableofcontents
+\clearpage
+
+\section{Introduction}
+\label{chap:introduction}
+
+\subsection{Project Background}
+Fitness centers coordinate membership plans, group classes, instructors, room schedules, and reservations. A database-backed website can present this information in one place and give members a consistent way to manage their participation. This project implements a PHP and MySQL-compatible web application for a single fitness center. It combines public class and trainer information with member booking workflows and role-restricted management pages.
+
+\subsection{Problem Statement}
+The application addresses a bounded set of operational needs: visitors need to find classes and trainers; members need to check membership status and reserve eligible class sessions; and staff need tools to maintain class, schedule, trainer, plan, account, and booking records. Reservations also need to respect membership eligibility, avoid duplicate active bookings, and stop at class capacity.
+
+\subsection{Project Objectives}
+\begin{itemize}[nosep]
+  \item Present active fitness classes and trainer profiles from database records.
+  \item Let members review and activate a membership plan, view their booking history, and cancel eligible future bookings.
+  \item Enforce membership, schedule, duplicate-booking, and capacity rules on the server.
+  \item Provide separate administrator and trainer workflows for maintaining the records within their permissions.
+  \item Demonstrate database-driven filtering, asynchronous class search, and live schedule-capacity feedback.
+\end{itemize}
+
+\subsection{Project Scope}
+The public area contains the home and About pages, class details, and active trainer profiles. Account registration, login, member dashboards, membership activation, and booking operations require authentication. Administrators manage operational data; trainers can edit their own profile and assigned class content. Guests can browse active membership plans, while membership activation and membership history remain restricted to authenticated members. Class booking and schedule selection also require member authentication.
+Cc
+\section{System Requirements and Requirement Analysis}
+\label{chap:requirements}
+
+\subsection{Target Users and User Roles}
+The application has three authenticated roles, stored in \inlinecode{users.role}, and one unauthenticated visitor type. A trainer is an actual authenticated role, not just a public profile: trainer pages call role checks and scope class edits to the signed-in trainer's assigned classes.
+
+\begin{table}[H]
+  \centering
+  \caption{Implemented user roles}
+  \label{tab:roles}
+  \begin{tabularx}{\linewidth}{l X}
+    \toprule
+    Actor & Implemented responsibilities \\
+    \midrule
+    Guest / visitor & Browse the home, About, active class details, active trainer profiles, and active membership plans; search/filter classes; register or log in. Cannot activate a membership or view membership history. \\
+    Member & Manage own profile, membership records, bookings, and permitted future booking cancellations; book an eligible class session. \\
+    Trainer & View own trainer dashboard/profile and edit own profile or assigned class description and image. \\
+    Administrator & Manage classes, schedules, trainers, membership plans, member account status, memberships, and bookings through protected pages. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Functional Requirements}
+\begin{itemize}
+    \item \textbf{FR-01 - Class and Trainer Browsing:} The system shall allow guests and members to browse available classes, view class details, and view active trainer profiles.
+
+    \item \textbf{FR-02 - Membership Plan Browsing:} The system shall allow guests and members to browse active membership plans and view their details.
+
+    \item \textbf{FR-03 - Membership Management:} The system shall allow authenticated members to activate an available membership plan and view their membership history.
+
+    \item \textbf{FR-04 - Class Schedule Browsing:} The system shall allow members to view upcoming class schedules and select an available session for booking.
+
+    \item \textbf{FR-05 - Class Booking:} The system shall allow authenticated members with a valid membership to book available class sessions while preventing bookings for past or unavailable sessions, duplicate active bookings, and sessions that have reached capacity.
+
+    \item \textbf{FR-06 - Booking Management:} The system shall allow members to view their booking history and cancel eligible upcoming bookings.
+
+    \item \textbf{FR-07 - Administrative Management:} The system shall allow administrators to manage user accounts, trainers, fitness classes, class schedules, and related records according to their permissions.
+
+    \item \textbf{FR-08 - Trainer Functions:} The system shall allow trainers to view their assigned classes and schedules and manage permitted class information.
+
+    \item \textbf{FR-09 - Search and Filtering:} The system shall provide class search and filtering to help users find classes based on relevant criteria.
+
+    \item \textbf{FR-10 - Asynchronous Interactions:} The system shall provide asynchronous features, including class-name suggestions and live updates of remaining class capacity, without requiring a full page reload.
+  \end{itemize}
+
+\subsection{Non-Functional Requirements}
+\begin{itemize}[nosep]
+  \item \textbf{Responsive interface:} Bootstrap layout classes and custom CSS media queries are present. Must have desktop, tablet, and mobile support.
+  \item \textbf{Data integrity:} The relational schema uses primary/foreign keys, unique constraints, enumerated statuses, indexes, and delete rules.
+  \item \textbf{Security:} Authentication, role checks, prepared database queries, output escaping, CSRF tokens, and server-side validation are present.
+  \item \textbf{Usability:} Forms have labels and browser validation; class suggestions expose combobox/listbox ARIA state, and asynchronous status messages use live regions.
+\end{itemize}
+
+\subsection{Use Case Analysis}
+\Cref{fig:use-case} summarizes the use cases supported by the application. 
+
+\section{System Design}
+\label{chap:design}
+
+\subsection{System Architecture}
+The application uses procedural PHP with \inlinecode{mysqli}. Apache serves the \inlinecode{public/} directory, where \inlinecode{public/index.php} acts as an allowlisted front controller and the API scripts and static assets are located. Shared configuration helpers support the PHP pages, which render HTML on the server; JavaScript enhances class search and schedule-capacity feedback. The architecture is shown in \cref{fig:architecture}.
+
+\subsection{Website Structure and Navigation}
+The shared navigation links to Home, About, Classes, and Memberships, along with registration/login or the signed-in dashboard and a theme selector. Class details link to trainer profiles and the protected booking workflow; administrator and trainer functions require the corresponding role.
+
+\subsection{Interface and Interaction Design}
+Bootstrap 5.3.0 and custom CSS provide the responsive layout. The homepage combines class search, category/trainer filters, results, and a location/map section. Shared components provide a cookie-based theme preference and an HTML \inlinecode{dialog} for confirmations. The screenshot in \cref{fig:home-screenshot} shows the rendered homepage; seeded class images are placeholders.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.98\linewidth,height=0.38\textheight,keepaspectratio]{figures/screenshots/homepage.png}
+  \caption{Public homepage and database-driven class search}
+  \label{fig:home-screenshot}
+\end{figure}
+
+\section{Database Design}
+\label{chap:database}
+
+\subsection{Database Overview and ERD}
+The authoritative schema is \inlinecode{sql/fitnesscenter.sql}. It defines eight related tables for accounts, trainer profiles, class categories, classes, membership plans and memberships, schedules, and bookings. The ERD in \cref{fig:erd} (Appendix A) shows all tables, keys, and cardinalities.
+
+\subsection{Database Entities and Relationships}
+\begin{table}[H]
+  \centering
+  \caption{Core tables and their roles}
+  \label{tab:entities}
+  \small
+  \begin{tabularx}{\linewidth}{p{0.25\linewidth} X}
+    \toprule
+    Table & Role and principal relationships \\
+    \midrule
+    \inlinecode{users} & Account identity, unique email, password hash, role, account status, and timestamps. Parent to trainer profiles, memberships, and bookings. \\
+    \inlinecode{trainers} & One-to-zero-or-one profile per user; a trainer may teach multiple fitness classes. \\
+    \inlinecode{class_categories} & Reference data for fitness classes; category deletion is restricted while classes reference it. \\
+    \inlinecode{fitness_classes} & Class description, capacity, duration, price, image, status, required category, and optional trainer. \\
+    \inlinecode{membership_plans} & Named plan, duration, price, description, and status; referenced plans cannot be deleted while membership records use them. \\
+    \inlinecode{user_memberships} & User-to-plan history with start/end dates and active, expired, or cancelled status. \\
+    \inlinecode{class_schedules} & Date, start/end time, room, status, and required fitness class. \\
+    \inlinecode{class_bookings} & User-to-schedule transaction with booked/cancelled status and timestamps. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Important Constraints and Integrity}
+Primary and foreign keys link users to trainer profiles, memberships, and bookings; classes to categories and trainers; schedules to classes; and bookings to users and schedules. Delete rules protect dependent records: referenced classes, schedules, and plans cannot be deleted, while deleting a trainer detaches the trainer from assigned classes. Booking eligibility and capacity are checked in PHP inside a transaction that locks the selected schedule row. A generated \inlinecode{active_booking} column and unique key prevent duplicate active bookings while retaining cancelled history.
+
+\section{Implementation}
+\label{chap:implementation}
+
+\subsection{Development Technologies and Project Structure}
+\begin{table}[H]
+  \centering
+  \caption{Technologies in the project}
+  \label{tab:technologies}
+  \begin{tabularx}{\linewidth}{l X}
+    \toprule
+    Technology & Use in this project \\
+    \midrule
+    PHP 8.2.12 & Server-side route processing, validation, sessions, HTML rendering, and database calls. \\
+    MariaDB 10.4.32 & Local relational persistence for accounts and fitness-center records. \\
+    HTML5 and custom CSS & Server-rendered page structure and application-specific layout/theme rules. \\
+    Bootstrap 5.3.0 & Responsive grid and common interface components, loaded from a CDN. \\
+    JavaScript Fetch API & Asynchronous class search, suggestions, and schedule capacity feedback. \\
+    Apache on XAMPP & Local web server with public-root configuration \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+The project separates shared configuration, public assets and API endpoints, authentication, role-specific pages, reusable components, and SQL schema/sample data into dedicated directories.
+
+\subsection{Authentication and Form Processing}
+Registration and login are processed by PHP using the shared authentication helpers. Successful login creates a role-aware session, while inactive accounts are rejected. Forms are processed server-side, and booking and membership workflows apply their business rules before changing database records. Security controls for credentials, sessions, validation, CSRF, and uploads are summarized in Section 6.
+
+\subsection{AJAX and Search}
+The homepage sends debounced Fetch API requests to \inlinepath{public/api/classes.php} for database-driven keyword, category, and trainer filtering. The endpoint also returns class-name suggestions as JSON. When a member selects a schedule, \inlinepath{public/api/capacity.php} asynchronously reports remaining places. These two interactions provide live feedback; the normal booking POST repeats eligibility and capacity checks on the server.
+
+\subsection{Core Workflows}
+A member selects an upcoming class schedule and submits a booking request. The server checks membership eligibility, schedule status/date, duplicate active bookings, and class capacity before inserting the booking. Eligible future bookings can be cancelled by changing their status, preserving the transaction history. \Cref{fig:authentication-sequence,fig:booking-sequence,fig:ajax-sequence} summarize authentication, booking, and AJAX request flows as implemented in the application.
+
+\subsection{Responsive Design}
+Bootstrap grid classes, responsive table wrappers, and CSS breakpoints support different screen sizes.
+
+\section{Security and SEO}
+\label{chap:security-seo}
+
+\subsection{Security Controls}
+The application validates email formats, required fields, lengths, password rules, role/status values, and uploaded image type/size on the server. Inspected database reads and writes use \inlinecode{mysqli::execute_query()} with parameters to reduce SQL-injection risk. Passwords are stored with \inlinecode{password_hash()} and checked with \inlinecode{password_verify()}; shared guards enforce role permissions and recheck account status. Session IDs are regenerated at login, sessions expire after 30 minutes of inactivity, and cookies use \inlinecode{HttpOnly}, \inlinecode{SameSite=Lax}, and \inlinecode{Secure} when HTTPS is detected. The \inlinecode{e()} helper escapes HTML output, CSRF tokens are checked with \inlinecode{hash_equals()}, and uploaded images use validated types and random filenames.
+
+\subsection{SEO Implementation and Limitations}
+Implemented practices include page titles, meta descriptions, semantic HTML, structured headings, image alt text, a generated sitemap, and \inlinecode{robots.txt}. The sitemap lists the home and About pages, active classes, and active trainer profiles. Before deployment, the local \url{http://fitnesscenter.test} host must be replaced, and private pages should not emit \inlinecode{index,follow}.
+
+\section{Testing}
+\label{chap:testing}
+
+\subsection{Testing Strategy and Environment}
+Checks were run using PHP 8.2.12, Apache 2.4.58, MariaDB 10.4.32, the local \url{http://fitnesscenter.test} site.
+
+\subsection{Test Results}
+PHP syntax checks passed for all 51 files, and JavaScript syntax checking passed. The full test plan records expected and observed results, status, and test level in \cref{app:test-log}.
+
+\begin{table}[H]
+  \centering
+  \caption{Summary of current test execution}
+  \label{tab:test-summary}
+  \begin{tabular}{lr}
+    \toprule
+    Result & Number of cases \\
+    \midrule
+    Pass & 14 \\
+    Fail & 0 \\
+    \midrule
+    Total & 14 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Challenges and Lessons Learned}
+\label{chap:lessons}
+
+A key design challenge is keeping booking capacity correct when multiple members may select the same schedule. The AJAX capacity display improves feedback, but it cannot guarantee availability; the server must recheck capacity inside a transaction. Another consideration is preserving booking history: cancellations update a booking's status instead of deleting the record.
+
+\section{Conclusion}
+\label{chap:conclusion}
+
+\subsection{Achievements}
+The application provides database-driven class and trainer information, registration and role-aware sessions, membership activation, class booking, and server-side eligibility and capacity checks. It also includes administrator/trainer management workflows, database-driven search, class suggestions, and live capacity feedback.
+
+\subsection{Limitations and Future Improvements}
+Category management is not provided, CRUD operations vary by entity. Future work should address these gaps, replace local deployment URLs and placeholder images.
+
+\clearpage
+\appendix
+\section{Diagrams}
+\label{app:diagrams}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\linewidth,height=0.66\textheight,keepaspectratio]{figures/use-case.png}
+  \caption{Use case diagram}
+  \label{fig:use-case}
+\end{figure}
+
+\clearpage
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\linewidth,height=0.66\textheight,keepaspectratio]{figures/system-architecture.png}
+  \caption{Implemented application architecture}
+  \label{fig:architecture}
+\end{figure}
+
+\clearpage
+
+\clearpage
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\linewidth,height=0.72\textheight,keepaspectratio]{figures/er-diagram.png}
+  \caption{ER diagram corresponding to \inlinecode{sql/fitnesscenter.sql}}
+  \label{fig:erd}
+\end{figure}
+
+\clearpage
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\linewidth,height=0.70\textheight,keepaspectratio]{figures/sequence-authentication.png}
+  \caption{Credential verification and session creation}
+  \label{fig:authentication-sequence}
+\end{figure}
+
+\clearpage
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\linewidth,height=0.78\textheight,keepaspectratio]{figures/sequence-booking.png}
+  \caption{Member class booking and server-side eligibility/capacity checks}
+  \label{fig:booking-sequence}
+\end{figure}
+
+\clearpage
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\linewidth,height=0.76\textheight,keepaspectratio]{figures/sequence-ajax.png}
+  \caption{Class search, suggestions, and live capacity requests}
+  \label{fig:ajax-sequence}
+\end{figure}
+
+\clearpage
+\section{Public-page screenshots}
+\label{app:screenshots}
+These screenshots were captured from the running local application on 2026-12-06. They show actual rendered public pages.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\linewidth,height=0.50\textheight,keepaspectratio]{figures/screenshots/class-detail.png}
+  \caption{Public fitness-class detail page}
+  \label{fig:class-screenshot}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\linewidth,height=0.50\textheight,keepaspectratio]{figures/screenshots/trainer-profile.png}
+  \caption{Public trainer profile and classes taught}
+  \label{fig:trainer-screenshot}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\linewidth,height=0.50\textheight,keepaspectratio]{figures/screenshots/login.png}
+  \caption{Login form}
+  \label{fig:login-screenshot}
+\end{figure}
+
+\clearpage
+\section{Complete Testing Log}
+\label{app:test-log}
+
+\begin{longtable}{p{0.06\linewidth} p{0.20\linewidth} p{0.34\linewidth} p{0.12\linewidth} p{0.14\linewidth}}
+  \caption{Complete test cases and execution results on 2026-12-06}\label{tab:test-log}\\
+  \toprule
+  ID & Test & Expected result / observed result & Status & Level \\
+  \midrule
+  \endfirsthead
+  \toprule
+  ID & Test & Expected result / observed result & Status & Level \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  T01 & Public home page & HTTP 200; page title and description meta tag present. Observed. & Pass & System \\
+  T02 & Unauthenticated admin route & Protected route redirects (HTTP 302). Observed. & Pass & System \\
+  T03 & Class search API, query ``Yoga'' & JSON success; two matches. Observed. & Pass & Integration \\
+  T04 & Class suggestions API, query ``Yoga'' & JSON success with two suggestions. Observed. & Pass & Integration \\
+  T05 & Capacity API, schedule 1 & JSON success; 15 places remain and schedule is not full. Observed. & Pass & Integration \\
+  T06 & Invalid capacity schedule ID & Unknown schedule returns HTTP 404. Observed. & Pass & Integration \\
+  T07 & Sitemap response & HTTP 200; URL elements observed. & Pass & System \\
+  T08 & PHP syntax & \inlinecode{php -l} passed for all 51 PHP files. & Pass & Static \\
+  T09 & JavaScript syntax & \inlinecode{node -check public/js/script.js} passed. & Pass & Static \\
+  T10 & Guest views membership plans & Expected: HTTP 200 with active membership plans displayed; inactive plans must not be shown. & Pass & System \\
+  T11 & Account lifecycle and validation & Empty fields, invalid email, duplicate email, valid/invalid registration and login, logout, CSRF, and session lifecycle. & Pass & System \\
+  T12 & Booking rules & Inactive membership, duplicate booking, full capacity, invalid/past schedule, invalid selection, successful booking, and cancellation. & Pass & Integration \\
+  T13 & Admin CRUD & Create/edit/delete or status-change flows. & Pass & System \\
+  T14 & Responsive breakpoints & Verify desktop, tablet, and mobile layouts. & Pass & System \\
+\end{longtable}
+
+\end{document}

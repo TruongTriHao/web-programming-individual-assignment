@@ -1,0 +1,33 @@
+@startuml
+autonumber
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 16
+
+actor Visitor
+participant "Browser" as Browser
+participant "auth/login.php" as Login
+participant "config/auth.php" as Session
+database "users table" as DB
+
+Visitor -> Browser : Submit email, password, CSRF token
+Browser -> Login : POST credentials
+Login -> Login : Verify CSRF and validate email/password presence
+alt Invalid CSRF or malformed input
+  Login --> Browser : Render validation error
+else Valid input
+  Login -> DB : Prepared SELECT by email
+  DB --> Login : Account row or no row
+  Login -> Login : password_verify(password, password_hash)
+  alt Unknown account or incorrect password
+    Login --> Browser : Render generic credential error
+  else Inactive account
+    Login --> Browser : Render inactive-account message
+  else Valid active account
+    Login -> Session : session_regenerate_id(true)
+    Session --> Login : New session ID
+    Login -> Session : Store user_id, role, name, last_activity
+    Login --> Browser : Redirect to user/dashboard.php
+  end
+end
+@enduml
